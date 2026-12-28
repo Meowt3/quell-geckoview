@@ -54,6 +54,16 @@ export PATH="$HOME/.cargo/bin:$PATH"
   ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
 
 echo "=== [4/6] Building & packaging GeckoView Lite (arm64-v8a) ==="
+# Fallback: pin bootstrapped NDK/SDK paths explicitly if configure cannot locate them
+NDK_DIR="$(ls -d "$HOME"/.mozbuild/android-ndk-r* 2>/dev/null | sort -V | tail -n 1 || true)"
+SDK_DIR="$(ls -d "$HOME"/.mozbuild/android-sdk-linux "$HOME"/.mozbuild/android-sdk 2>/dev/null | head -n 1 || true)"
+if [ -n "$NDK_DIR" ] && ! grep -q -- '--with-android-ndk' "$MOZCONFIG"; then
+  echo "ac_add_options --with-android-ndk=\"$NDK_DIR\"" >> "$MOZCONFIG"
+fi
+if [ -n "$SDK_DIR" ] && ! grep -q -- '--with-android-sdk' "$MOZCONFIG"; then
+  echo "ac_add_options --with-android-sdk=\"$SDK_DIR\"" >> "$MOZCONFIG"
+fi
+echo "NDK=${NDK_DIR:-<auto-bootstrap>} SDK=${SDK_DIR:-<auto-bootstrap>}"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$(nproc)}"
 ./mach build -j"$(nproc)"
 ./mach package
