@@ -47,6 +47,8 @@ python3 "$SCRIPT_DIR/patch-gecko.py" "$SRC_DIR"
 
 echo "=== [3/6] Bootstrapping Mozilla Android toolchain (NDK/SDK/Rust/Clang) ==="
 cd "$SRC_DIR"
+# Clear stale CI runner env vars (e.g. deleted /usr/local/lib/android) so mach uses ~/.mozbuild
+unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK_LATEST_HOME
 export MOZCONFIG="$SRC_DIR/mozconfig"
 export PATH="$HOME/.cargo/bin:$PATH"
 ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android" --no-system-changes || \
