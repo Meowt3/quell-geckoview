@@ -1,0 +1,96 @@
+name: Build Custom Debloated GeckoView (arm64-v8a)
+
+on:
+  workflow_dispatch:
+    inputs:
+      firefox_version:
+        description: "Official Firefox release version on archive.mozilla.org (matches Quell GeckoView 162)"
+        required: true
+        default: "162.0.2"
+      strip_omni:
+        description: "Strip devtools, remote/marionette, ML/translations, and unused locales from omni.ja"
+        required: true
+        type: boolean
+        default: true
+      publish_release:
+        description: "Publish built AAR as a GitHub Release for easy download"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-geckoview-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Reclaim runner disk space & configure swap (~35 GB freed + 8 GB swap)
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/local/share/boost /usr/local/.ghcup /usr/share/swift || true
+          sudo docker system prune -af || true
+          # Add 8 GB swap on /mnt (if available) to prevent lld OOM during libxul.so linking on 16 GB runners
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -1 | tr -dc '0-9')" -ge 10 ]; then
+            sudo fallocate -l 8G /mnt/swapfile
+            sudo chmod 600 /mnt/swapfile
+            sudo mkswap /mnt/swapfile
+            sudo swapon /mnt/swapfile
+          fi
+          free -h
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install base system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl git xz-utils zip unzip python3 python3-pip python3-venv \
+            openjdk-17-jdk-headless pkg-config m4 ncurses-dev libasound2-dev libpulse-dev
+
+      - name: Cache Mozilla ~/.mozbuild toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.mozbuild
+            ~/.cargo/registry
+          key: mozbuild-geckoview-arm64-${{ inputs.firefox_version }}
+          restore-keys: |
+            mozbuild-geckoview-arm64-
+
+      - name: Build custom GeckoView Lite (arm64-v8a) AAR
+        env:
+          FIREFOX_VERSION: ${{ inputs.firefox_version }}
+          STRIP_OMNI: ${{ inputs.strip_omni && '1' || '0' }}
+        run: |
+          chmod +x geckoview-custom/build-local.sh
+          ./geckoview-custom/build-local.sh
+
+      - name: Upload custom GeckoView AAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: geckoview-quell-arm64-v8a-${{ inputs.firefox_version }}
+          path: |
+            out-geckoview/geckoview-quell-arm64-v8a-${{ inputs.firefox_version }}.aar
+            out-geckoview/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: inputs.publish_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="geckoview-${{ inputs.firefox_version }}-quell"
+          gh release create "$TAG" \
+            "out-geckoview/geckoview-quell-arm64-v8a-${{ inputs.firefox_version }}.aar" \
+            "out-geckoview/SHA256SUMS.txt" \
+            --title "Quell Custom GeckoView Lite ${{ inputs.firefox_version }} (arm64-v8a)" \
+            --notes "Custom debloated GeckoView Lite (${{ inputs.firefox_version }}, arm64-v8a): Glean/CrashReporter/GeckoProfiler/Telemetry stripped at compile-time, omni.ja debloated, 100% browser features & extensions preserved." || \
+          gh release upload "$TAG" \
+            "out-geckoview/geckoview-quell-arm64-v8a-${{ inputs.firefox_version }}.aar" \
+            "out-geckoview/SHA256SUMS.txt" \
+            --clobber

@@ -1,0 +1,47 @@
+# Quell Browser — Custom Debloated GeckoView (ARM64-v8a) mozconfig
+#
+# Removes ONLY non-user-facing Mozilla bloat at C++/Rust compile time:
+# - Glean SDK & metrics (--enable-geckoview-lite)
+# - CrashReporter, Breakpad, libcrashhelper.so, libcrashtools.so (--disable-crashreporter)
+# - Telemetry, HealthReport, Normandy, Data Reporting
+# - Gecko Profiler & ProfilerChild threads (--disable-gecko-profiler)
+# - Updater, tests, parental controls, default browser agent
+#
+# Preserves 100% of real browser features:
+# - Full Gecko/SpiderMonkey/WebRender engine
+# - Microphone, camera, WebRTC, HLS/ExoPlayer, Widevine EME/DRM
+# - WebAuthn / Passkeys (FIDO2)
+# - PDF.js, full WebExtensions + extension auto-updates
+
+ac_add_options --enable-project=mobile/android
+ac_add_options --target=aarch64
+
+# Lite variant strips Glean telemetry dependencies at build time
+ac_add_options --enable-geckoview-lite
+
+# Release optimizations & binary stripping
+ac_add_options --enable-release
+ac_add_options --enable-optimize="-O3"
+ac_add_options --enable-linker=lld
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+ac_add_options --enable-strip
+ac_add_options --enable-install-strip
+
+# Compile-time bloat removal (zero browser feature loss)
+ac_add_options --disable-crashreporter
+ac_add_options --disable-gecko-profiler
+ac_add_options --disable-tests
+ac_add_options --disable-updater
+ac_add_options --disable-parental-controls
+ac_add_options --disable-default-browser-agent
+
+# Explicitly disable Mozilla telemetry/data/experiment reporting channels
+export MOZ_TELEMETRY_REPORTING=
+export MOZ_DATA_REPORTING=
+export MOZ_SERVICES_HEALTHREPORT=
+export MOZ_NORMANDY=
+export MOZ_CRASHREPORTER=
+export MOZ_ANDROID_MLS_STUB=1
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-quell-arm64
