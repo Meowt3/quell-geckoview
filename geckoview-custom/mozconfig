@@ -1,21 +1,14 @@
-# Quell Browser — Custom Debloated GeckoView (ARM64-v8a) mozconfig
+# Quell Browser — Custom Debloated GeckoView Lite (ARM64-v8a) mozconfig
 #
-# Removes ONLY non-user-facing Mozilla bloat at C++/Rust compile time:
-# - Glean SDK & metrics (--enable-geckoview-lite)
-# - CrashReporter, Breakpad, libcrashhelper.so, libcrashtools.so (--disable-crashreporter)
-# - Telemetry, HealthReport, Normandy, Data Reporting
-# - Gecko Profiler & ProfilerChild threads (--disable-gecko-profiler)
-# - Updater, tests, parental controls, default browser agent
-#
-# Preserves 100% of real browser features:
-# - Full Gecko/SpiderMonkey/WebRender engine
-# - Microphone, camera, WebRTC, HLS/ExoPlayer, Widevine EME/DRM
-# - WebAuthn / Passkeys (FIDO2)
-# - PDF.js, full WebExtensions + extension auto-updates
+# Verified strictly for mobile/android (Firefox 162+):
+# - --enable-geckoview-lite: strips Glean SDK & metrics dependencies
+# - --disable-crashreporter: removes libcrashhelper.so, libcrashtools.so, Breakpad
+# - --disable-profiling: removes Gecko Profiler / ProfilerChild overhead
+# - Unofficial branding keeps MOZ_TELEMETRY_REPORTING & MOZ_DATA_REPORTING disabled
+# - Preserves 100% of browser features: WebRTC, mic/camera, WebAuthn, DRM, HLS, PDF.js, extensions
 
 ac_add_options --enable-project=mobile/android
 ac_add_options --target=aarch64
-# Let configure auto-fetch Mozilla's pinned toolchains (Android NDK/SDK, clang, rust, cbindgen)
 ac_add_options --enable-bootstrap
 
 # Lite variant strips Glean telemetry dependencies at build time
@@ -32,18 +25,7 @@ ac_add_options --enable-install-strip
 
 # Compile-time bloat removal (zero browser feature loss)
 ac_add_options --disable-crashreporter
-ac_add_options --disable-gecko-profiler
+ac_add_options --disable-profiling
 ac_add_options --disable-tests
-ac_add_options --disable-updater
-ac_add_options --disable-parental-controls
-ac_add_options --disable-default-browser-agent
-
-# Explicitly disable Mozilla telemetry/data/experiment reporting channels
-export MOZ_TELEMETRY_REPORTING=
-export MOZ_DATA_REPORTING=
-export MOZ_SERVICES_HEALTHREPORT=
-export MOZ_NORMANDY=
-export MOZ_CRASHREPORTER=
-export MOZ_ANDROID_MLS_STUB=1
 
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-quell-arm64
