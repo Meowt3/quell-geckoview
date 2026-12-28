@@ -102,7 +102,9 @@ def main() -> int:
         print(f"ERROR: source dir not found: {src_dir}", file=sys.stderr)
         return 1
     patch_geckoview_prefs(src_dir)
-    patch_glean_daily_manifest(src_dir)
+    # Note: do NOT empty extensions.manifest here (package-manifest.in requires
+    # bin/components/extensions.manifest to be non-empty during stage-package);
+    # amGleanDaily is cleanly stripped from the packaged omni.ja by strip_omni.py.
     print("Quell GeckoView source patching complete.")
     return 0
 

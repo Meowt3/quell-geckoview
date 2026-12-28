@@ -72,12 +72,49 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$(nproc)}"
 ./mach android archive-geckoview
 
 echo "=== [5/6] Locating & post-processing generated AAR ==="
-AAR_RAW="$(find "$SRC_DIR/obj-quell-arm64" -name '*geckoview*arm64-v8a*.aar' -o -name 'geckoview-*.aar' | grep -v 'javadoc\|sources\|test' | head -n 1)"
+AAR_RAW="$(python3 - "$SRC_DIR/obj-quell-arm64" <<'PY'
+import os, sys, zipfile
+
+root = sys.argv[1]
+candidates = []
+for dirpath, _, files in os.walk(root):
+    for fn in files:
+        if not fn.endswith(".aar"):
+            continue
+        low = fn.lower()
+        if any(skip in low for skip in ("javadoc", "sources", "test", "withoutgeckobinaries")):
+            continue
+        full = os.path.join(dirpath, fn)
+        try:
+            with zipfile.ZipFile(full, "r") as zf:
+                names = set(zf.namelist())
+                if "jni/arm64-v8a/libxul.so" not in names or "assets/omni.ja" not in names:
+                    continue
+        except Exception:
+            continue
+        # Prefer release > withGeckoBinaries > lite > largest
+        score = (
+            1 if "release" in low else 0,
+            1 if "arm64-v8a" in low or "withgeckobinaries" in low else 0,
+            1 if "lite" in low else 0,
+            os.path.getsize(full),
+        )
+        candidates.append((score, full))
+
+if not candidates:
+    sys.exit(1)
+candidates.sort(reverse=True)
+for sc, p in candidates:
+    print(f"CANDIDATE {sc}: {p}", file=sys.stderr)
+print(candidates[0][1])
+PY
+)"
 if [ -z "$AAR_RAW" ] || [ ! -f "$AAR_RAW" ]; then
-  echo "ERROR: Built GeckoView AAR not found under obj-quell-arm64!" >&2
-  find "$SRC_DIR/obj-quell-arm64" -name '*.aar' >&2 || true
+  echo "ERROR: Built GeckoView AAR with libxul.so not found under obj-quell-arm64!" >&2
+  find "$SRC_DIR/obj-quell-arm64" -name '*.aar' -ls >&2 || true
   exit 1
 fi
+echo "Selected AAR: $AAR_RAW ($(ls -lh "$AAR_RAW" | awk '{print $5}'))"
 
 FINAL_AAR="$OUT_DIR/geckoview-quell-arm64-v8a-${FIREFOX_VERSION}.aar"
 if [ "$STRIP_OMNI" = "1" ] && [ -f "$ROOT_DIR/android/strip_omni.py" ]; then
