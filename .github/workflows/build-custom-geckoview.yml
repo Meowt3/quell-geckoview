@@ -27,6 +27,17 @@ jobs:
     timeout-minutes: 360
 
     steps:
+      - name: Install base system build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo -E apt-get update -qq
+          sudo -E apt-get install -y -qq --no-install-recommends \
+            -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" \
+            build-essential curl git xz-utils zip unzip python3 python3-pip python3-venv \
+            pkg-config m4 libncurses-dev libasound2-dev libpulse-dev < /dev/null
+          java -version || sudo -E apt-get install -y -qq --no-install-recommends openjdk-17-jdk-headless < /dev/null
+
       - name: Reclaim runner disk space & configure swap (~35 GB freed + 8 GB swap)
         run: |
           df -h
@@ -44,13 +55,6 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Install base system build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential curl git xz-utils zip unzip python3 python3-pip python3-venv \
-            openjdk-17-jdk-headless pkg-config m4 ncurses-dev libasound2-dev libpulse-dev
 
       - name: Cache Mozilla ~/.mozbuild toolchain
         uses: actions/cache@v4
