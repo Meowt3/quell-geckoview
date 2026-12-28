@@ -43,8 +43,13 @@ jobs:
           df -h
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/local/share/boost /usr/local/.ghcup /usr/share/swift || true
           sudo docker system prune -af || true
-          # Add 8 GB swap on /mnt (if available) to prevent lld OOM during libxul.so linking on 16 GB runners
-          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -1 | tr -dc '0-9')" -ge 10 ]; then
+          # Add 12 GB swap on /mnt (if available) to prevent lld OOM during ThinLTO libxul.so linking on 16 GB runners
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -1 | tr -dc '0-9')" -ge 14 ]; then
+            sudo fallocate -l 12G /mnt/swapfile
+            sudo chmod 600 /mnt/swapfile
+            sudo mkswap /mnt/swapfile
+            sudo swapon /mnt/swapfile
+          elif [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -1 | tr -dc '0-9')" -ge 10 ]; then
             sudo fallocate -l 8G /mnt/swapfile
             sudo chmod 600 /mnt/swapfile
             sudo mkswap /mnt/swapfile

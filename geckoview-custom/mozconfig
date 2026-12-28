@@ -14,9 +14,10 @@ ac_add_options --enable-bootstrap
 # Lite variant strips Glean telemetry dependencies at build time
 ac_add_options --enable-geckoview-lite
 
-# Release optimizations & binary stripping
+# Release optimizations & binary stripping (ThinLTO + -Os + Safe ICF for smaller libxul.so & lower RAM)
 ac_add_options --enable-release
-ac_add_options --enable-optimize="-O3"
+ac_add_options --enable-optimize="-Os"
+ac_add_options --enable-lto=thin
 ac_add_options --enable-linker=lld
 ac_add_options --disable-debug
 ac_add_options --disable-debug-symbols
@@ -26,6 +27,10 @@ ac_add_options --enable-install-strip
 # Compile-time bloat removal (zero browser feature loss)
 ac_add_options --disable-crashreporter
 ac_add_options --disable-profiling
+ac_add_options --disable-parental-controls
 ac_add_options --disable-tests
+
+# Safe Identical Code Folding + cap ThinLTO jobs so 16 GB CI runner never OOMs
+export LDFLAGS="${LDFLAGS:-} -Wl,--icf=safe -Wl,--thinlto-jobs=2"
 
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-quell-arm64

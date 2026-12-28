@@ -154,7 +154,9 @@ with zipfile.ZipFile(aar, "r") as zf:
     jar_bytes = zf.read("classes.jar")
     assert b"WebAuthnTokenManager" in jar_bytes, "Missing WebAuthn support"
     assert b"GeckoHlsPlayer" in jar_bytes, "Missing HLS media player"
-print(f"VERIFIED OK: {aar}")
+    xul_mb = zf.getinfo("jni/arm64-v8a/libxul.so").file_size / (1024 * 1024)
+    omni_mb = zf.getinfo("assets/omni.ja").file_size / (1024 * 1024)
+print(f"VERIFIED OK: {aar} (libxul.so={xul_mb:.2f} MiB, omni.ja={omni_mb:.2f} MiB)")
 PY
 
 (cd "$OUT_DIR" && sha256sum "$(basename "$FINAL_AAR")" > SHA256SUMS.txt)
